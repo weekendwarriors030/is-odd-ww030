@@ -1,0 +1,60 @@
+trigger: none
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - checkout: self
+    fetchDepth: 0
+    persistCredentials: true
+
+  - task: NodeTool@0
+    inputs:
+      versionSpec: '20.x'
+
+  - bash: |
+      set -euo pipefail
+
+      if [ "$BUILD_SOURCEBRANCH" != "refs/heads/master" ]; then
+        echo "Run releases from master only; selected ref: $BUILD_SOURCEBRANCH" >&2
+        exit 1
+      fi
+
+      version="$(node -p "require('./package.json').version")"
+      tag="v$version"
+
+      if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        echo "Expected package.json version to be MAJOR.MINOR.PATCH; got: $version" >&2
+        exit 1
+      fi
+
+      if git rev-parse --verify --quiet "refs/tags/$tag" >/dev/null; then
+        echo "Git tag $tag already exists" >&2
+        exit 1
+      fi
+
+      latest_tag="$(git tag --list 'v[0-9]*' --sort=-version:refname | head -n 1)"
+      if [ -n "$latest_tag" ]; then
+        previous_version="${latest_tag#v}"
+        node scripts/assert-version-increased.js "$previous_version" "$version"
+      fi
+
+      echo "##vso[task.setvariable variable=releaseVersion]$version"
+    displayName: Read and validate package version
+
+  - task: npmAuthenticate@0
+    displayName: Authenticate to Azure Artifacts
+    inputs:
+      workingFile: .npmrc
+
+  - bash: npm publish
+    displayName: Publish package
+
+  - bash: |
+      set -euo pipefail
+      tag="v$(releaseVersion)"
+      git config user.name "Azure Pipelines"
+      git config user.email "azure-pipelines@local"
+      git tag -a "$tag" -m "Release $tag"
+      git push origin "$tag"
+    displayName: Tag release

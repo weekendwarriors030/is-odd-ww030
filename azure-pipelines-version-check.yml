@@ -1,0 +1,24 @@
+trigger: none
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - checkout: self
+    fetchDepth: 0
+    persistCredentials: true
+
+  - task: NodeTool@0
+    inputs:
+      versionSpec: '20.x'
+
+  - bash: |
+      set -euo pipefail
+
+      target_ref="${SYSTEM_PULLREQUEST_TARGETBRANCH:-refs/heads/master}"
+      git fetch origin "$target_ref"
+      previous_version="$(git show FETCH_HEAD:package.json | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).version")"
+      current_version="$(node -p "require('./package.json').version")"
+
+      node scripts/assert-version-increased.js "$previous_version" "$current_version"
+    displayName: Check package version increase
