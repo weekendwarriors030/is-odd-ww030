@@ -1,0 +1,13 @@
+# Placeholder for Azure DevOps pipeline "is-odd-ww030" (project "test-ado-on-gh", pipeline id 13).
+# No golden path: 'node' (package.json found).
+# Created by step5_placeholder_workflows.py - replace the steps with the converted pipeline.
+name: "is-odd-ww030"
+
+on:
+  workflow_dispatch:
+
+jobs:
+  placeholder:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Placeholder workflow - replace with the converted pipeline"
